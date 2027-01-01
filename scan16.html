@@ -1,11 +1,11 @@
 <!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>パパラス株式投資｜読み取り体験 v16.1</title>
+<title>パパラス株式投資｜読み取り体験 v16.2</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:590px;background:#edf5fc;color:#122943;font:16px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;padding-bottom:60px}header{background:linear-gradient(125deg,#008ce5,#1649c7);color:white;padding:22px;border-radius:0 0 24px 24px}h1{font-size:25px;margin:6px 0}h2{font-size:19px;margin:0 0 10px}section{margin:14px;padding:17px;background:white;border-radius:18px;box-shadow:0 4px 16px #2352890b}small,.hint{font-size:14px;color:#52677d}header small{color:white;letter-spacing:.05em}button,.pick,select,input{font:inherit;border:1px solid #c5d7ed;border-radius:12px;padding:10px;max-width:100%}button,.pick{cursor:pointer;display:block;width:100%;font-weight:bold;color:#0958bb;background:#eef6ff;margin:10px 0;text-align:center}.pick,#apply{color:white;background:#0967e7;padding:14px;border:0}input[type=text]{width:100%;font-size:19px;text-align:right;color:#103761;font-weight:600}input:placeholder-shown{background:#fff6e9}input[type=checkbox]{width:21px;height:21px;vertical-align:middle}label.field{display:block;margin:12px 0;font-size:15px}select{width:100%;background:#f7fafc;color:#134c88}canvas{display:block;width:100%;border-radius:8px;margin:10px 0}output{display:block;color:#0e6580;font-weight:650}#notice,.warn{color:#a24a12}.warn{background:#fff3df;padding:10px;border-radius:8px}.num{font-size:24px;font-weight:750;display:block}hr{border:0;border-top:1px solid #e3ecf6}ol{padding-left:24px}li{margin:6px 0}button:disabled{opacity:.45} [hidden]{display:none!important}
 </style>
-<header><small>パパラス株式投資　／　v16.1 試作</small><h1>スクショから一括入力</h1>端末内で処理 ・ 本番の記録には反映しません</header>
-<section><h2>画面を3枚選択</h2>同じ日のスクショを、切り抜かずに選んでください。順番は自由です。
-<ol><li>楽天 iSPEED　総合サマリー（黒背景）</li><li>楽天 iSPEED　保有銘柄の評価損益</li><li>SBI My資産　内訳またはトップ<br><small>円グラフの下の内訳を推奨。My資産トップも選択できます</small></li></ol>
+<header><small>パパラス株式投資　／　v16.2 試作</small><h1>スクショから一括入力</h1>端末内で処理 ・ 本番の記録には反映しません</header>
+<section><h2>4枚で自動照合 ／ 3枚でも可</h2>同じ日のスクショを、切り抜かずに選んでください。順番は自由です。
+<ol><li>楽天 iSPEED　総合サマリー（黒背景）</li><li>楽天 iSPEED　保有銘柄の評価損益</li><li>SBI My資産　内訳とトップ（3枚ならどちらか）<br><small>円グラフの下の内訳を推奨。My資産トップも選択できます</small></li></ol>
 <button class=pick id=pick>写真からスクショを選ぶ</button><input type=file id=files accept="image/*" multiple hidden>
 <small>画像と金額は送信・保存しません。SBIは現物株のみのケースに対応。画面配置が違う場合は手動で訂正してください。</small>
 <p id=notice role=status></p></section>
@@ -69,7 +69,10 @@ function read(ctx,x,y,right,bottom,mode,unit=false){
  }
  return values
 }
-let isTop=false;function scan([r,h,s]){
+let both=false,isTop=false;
+function allowed(o){return [3,4].includes(o.length)&&new Set(o).size===o.length&&o.every(n=>[0,1,2,4].includes(n))&&o.includes(0)&&o.includes(1)}
+function compare(a,b){return [6,5].map((j,k)=>a[j]===null||b[k]===null?'要確認':a[j]===b[k]?'一致':'不一致')}
+function scan([r,h,s]){
  let totals=read(r,623,337,1140,425,'white'),rows=read(r,427,632,950,1490,'white')
  let pnl=read(h,430,353,1150,467,'light')[0]
  let amounts=isTop?[read(s,572,1110,1130,1260,'black',true)[0],null]:[read(s,520,370,1100,486,'black',true)[0],read(s,520,943,1100,1062,'black',true)[0]]
@@ -111,15 +114,28 @@ function check(){
  let sum=a.slice(0,5).reduce((x,y)=>x+y,0),msg=a.includes(null)?'未読または入力形式を確認してください':sum!==a[6]?'合計不一致　差額 '+fmt(sum-a[6]):(isTop&&i?'再入力と一致　':'合計一致　')+fmt(sum)
  let valid=!a.includes(null)&&sum===a[6];pass=pass&&valid
  return '<p class="'+(valid?'':'warn')+'">'+banks[i]+'<br>'+msg+'</p>'}).join('')
+ if(both){
+ let statuses=compare(values()[1],[0,1].map(k=>parse($('t'+k).value)))
+ statuses.forEach((v,k)=>{
+ let bad=v!=='一致';if(bad)pass=false
+ for(let id of ['t'+k,k?'v15':'v16'])$(id).style.borderColor=bad?'#bc203a':''
+ $('checks').insertAdjacentHTML('beforeend','<p style="color:'+(bad?'#bc203a':'#007668')+'">SBI トップと内訳 ｜ '+(k?'評価損益':'合計額')+'　'+v+'</p>')
+ })
+ }
  $('apply').disabled=!pass||!$('ok').checked
 }
 function run(){
  $('ok').checked=false;$('result').hidden=true;$('apply').disabled=true;ready=false;$('fields').replaceChildren()
  let order=[...document.querySelectorAll('select')].map(x=>+x.value)
- isTop=order.includes(4);order=order.map(i=>i===4?2:i);if(new Set(order).size!==3||order.includes(3)){$('checks').textContent=$('notice').textContent='画像の種類を重複なく選び直してください。';return}
+ both=order.length===4;isTop=!both&&order.includes(4);if(!allowed(order)){$('checks').textContent=$('notice').textContent='画像の種類を重複なく選び直してください。';return}
  $('notice').textContent='読み取り候補です。画像と各金額を照合してください。'
- let data=scan([0,1,2].map(i=>images[order.indexOf(i)]))
+ let top=images[order.indexOf(4)]
+ let data=scan([0,1,isTop?4:2].map(i=>images[order.indexOf(i)]))
  $('fields').innerHTML=data.map((a,i)=>'<section><h2>'+(i?'2b':'2a')+'　'+banks[i]+'（円）</h2><p class=warn>'+(i?(isTop?'トップ画面の資産残高を国内株式に仮入力しました。現物株のみ・預り金なしの場合に限ります。「預り金を除外」の設定も確認してください。独立した合計欄はないため、照合用に資産残高を手入力してください。':'現物株のみを想定し、投資信託・保証金・建玉・預り金は0円を仮入力。預り金がある場合は内訳と合計を手動確認してください。'):'残あり表示で行が省略されると項目がずれることがあります。預り金が0円か、必ず確認してください。')+'</p>'+labels.map((l,j)=>'<label class=field>'+(isTop&&i&&j===6?'資産残高を再入力（確認用）':l)+'<input autocomplete=off type=text id=v'+i+j+' placeholder="要確認・手入力" value="'+(typeof a[j]==='number'?a[j].toLocaleString('ja-JP'):'')+'"></label>').join('')+'</section>').join('')
+ if(both){
+ let vals=[read(top,572,1110,1130,1260,'black',true)[0],read(top,555,1400,1130,1510,'color',true)[0]]
+ $('fields').insertAdjacentHTML('beforeend','<section><h2>2c　SBI｜My資産トップ</h2>同じ日の現物株のみ・預り金なしの場合に照合できます。預り金の除外設定も確認してください。'+['資産残高','評価損益'].map((l,k)=>'<label class=field>'+l+'<input id=t'+k+' type=text autocomplete=off placeholder="要確認" value="'+(typeof vals[k]==='number'?vals[k].toLocaleString('ja-JP'):'')+'"></label>').join('')+'</section>')
+ }
  ready=true;check()
 }
 $('fields').oninput=()=>{$('ok').checked=false;$('result').hidden=true;check()}
@@ -133,12 +149,12 @@ $('apply').onclick=()=>{
 $('pick').onclick=()=>$('files').click()
 $('files').onchange=async e=>{
  let files=Array.from(e.target.files);e.target.value=''
- if(files.length!==3){$('notice').textContent='3枚まとめて選択してください。';return}
+ if(![3,4].includes(files.length)){$('review').hidden=$('result').hidden=true;$('notice').textContent='3枚または4枚をまとめて選択してください。';return}
  $('pick').disabled=true;$('review').hidden=$('result').hidden=true;$('pre').replaceChildren();images.forEach(c=>c.canvas.width=0);images=[]
  try{
  if(!samples.length)train()
  for(let f of files){
- $('notice').textContent='読み取り中　'+(images.length+1)+' / 3'
+ $('notice').textContent='読み取り中　'+(images.length+1)+' / '+files.length
  let img=new Image(),url=URL.createObjectURL(f)
  try{img.src=url;await img.decode()
  if(img.height<img.width*1.5)throw Error()
@@ -146,7 +162,8 @@ $('files').onchange=async e=>{
  finally{URL.revokeObjectURL(url);img.removeAttribute('src')}
  }
  preview();$('review').hidden=false;run()
- }catch{$('notice').textContent='読み取れません。縦長のPNGまたはJPEGのスクショ3枚でお試しください。'}
+ }catch{$('notice').textContent='読み取れません。縦長のPNGまたはJPEGのスクショ3〜4枚でお試しください。'}
  finally{$('pick').disabled=false}
 }
 </script></html>
+
